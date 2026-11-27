@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Predictions · Macromolecule Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="lab-header" class="lab-header"></header>
+
+<main id="main" class="wrap">
+  <section>
+    <p class="eyebrow">Step 3 · Predictions</p>
+    <h1>Make your predictions</h1>
+    <p class="lead">These are your six control samples for Part A. For each test, predict which control will give a <strong>positive</strong> result. You'll compare your predictions with real results later.</p>
+  </section>
+
+  <section class="lineup" id="lineup" aria-label="The six control samples"></section>
+
+  <section class="panel">
+    <h2>Your predictions</h2>
+    <div id="pred-form"></div>
+    <div id="pred-fb" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer id="lab-footer" class="lab-footer wrap"></footer>
+
+<script src="data.js"></script>
+<script src="lab.js"></script>
+<script>
+Lab.start('predict', state => {
+  document.getElementById('lineup').innerHTML = CONTROL_ORDER.map(id => `
+    <div class="tube-card">
+      ${Lab.tubeSVG({ fill: SAMPLES[id].look }, SAMPLES[id].name)}
+      <div class="tube-name">${SAMPLES[id].name}</div>
+    </div>`).join('');
+
+  const rows = [
+    ...TEST_ORDER.map(id => ({ key: id, label: TESTS[id].name, detail: `Uses ${TESTS[id].reagent}` })),
+    { key: 'none', label: 'Negative for every test', detail: 'Which control should never change color?' }
+  ];
+  const form = document.getElementById('pred-form');
+  form.innerHTML = rows.map(r => `
+    <div class="pred-row">
+      <label for="pred-${r.key}">${r.label}<span class="detail">${r.detail}</span></label>
+      <select id="pred-${r.key}" data-key="${r.key}">
+        <option value="">Choose a control…</option>
+        ${CONTROL_ORDER.map(c => `<option value="${c}" ${state.predictions[r.key] === c ? 'selected' : ''}>${SAMPLES[c].name}</option>`).join('')}
+      </select>
+    </div>`).join('');
+
+  const fb = document.getElementById('pred-fb');
+  function check() {
+    const left = rows.filter(r => !state.predictions[r.key]).length;
+    if (left === 0) {
+      fb.innerHTML = Lab.fbBox('ok', 'Predictions saved', 'You\'ll see how they compare after Part A. Select <strong>Next: Part A</strong> below.');
+      Lab.complete('predict');
+    } else {
+      fb.innerHTML = `<p class="small-note">${left} prediction${left === 1 ? '' : 's'} left. Your choices save automatically.</p>`;
+    }
+  }
+  form.addEventListener('change', e => {
+    const sel = e.target.closest('select');
+    if (!sel) return;
+    if (sel.value) state.predictions[sel.dataset.key] = sel.value;
+    else delete state.predictions[sel.dataset.key];
+    Lab.save();
+    check();
+  });
+  check();
+});
+</script>
+</body>
+</html>

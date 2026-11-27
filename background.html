@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Background · Macromolecule Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="lab-header" class="lab-header"></header>
+
+<main id="main" class="wrap">
+  <section>
+    <p class="eyebrow">Step 2 · Background</p>
+    <h1>The four macromolecules</h1>
+    <p class="lead">Living things are built from four kinds of large molecules. Most are polymers: long chains made of smaller repeating units called monomers.</p>
+  </section>
+
+  <section class="mol-grid" aria-label="The four macromolecules">
+    <article class="mol">
+      <h3>Carbohydrates</h3>
+      <div class="chain" aria-hidden="true"><i class="hex"></i><i class="hex"></i><i class="hex"></i><i class="hex"></i><i class="hex"></i><i class="hex"></i></div>
+      <dl>
+        <dt>Monomer</dt><dd>Monosaccharides (simple sugars) like glucose</dd>
+        <dt>Simple vs. complex</dt><dd><strong>Simple:</strong> glucose, fructose, lactose (1–2 sugar units).<br><strong>Complex:</strong> starch, a chain of thousands of glucose units.</dd>
+        <dt>Job</dt><dd>Quick energy and energy storage</dd>
+        <dt>Tests</dt><dd>Benedict's (simple sugars) · Iodine (starch)</dd>
+      </dl>
+    </article>
+    <article class="mol">
+      <h3>Proteins</h3>
+      <div class="chain" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <dl>
+        <dt>Monomer</dt><dd>Amino acids, linked by peptide bonds</dd>
+        <dt>Job</dt><dd>Enzymes, muscle, transport, cell structure</dd>
+        <dt>Test</dt><dd>Biuret reagent (reacts with peptide bonds)</dd>
+      </dl>
+    </article>
+    <article class="mol">
+      <h3>Lipids</h3>
+      <div class="chain" aria-hidden="true"><i class="sq"></i><i></i><i></i><i></i></div>
+      <dl>
+        <dt>Building blocks</dt><dd>Glycerol and fatty acids (not a true repeating chain)</dd>
+        <dt>Job</dt><dd>Long-term energy storage, cell membranes, insulation</dd>
+        <dt>Test</dt><dd>Sudan III (a dye that dissolves in fat)</dd>
+      </dl>
+    </article>
+    <article class="mol">
+      <h3>Nucleic acids</h3>
+      <div class="chain" aria-hidden="true"><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="sq"></i></div>
+      <dl>
+        <dt>Monomer</dt><dd>Nucleotides (a sugar, a phosphate, and a base)</dd>
+        <dt>Job</dt><dd>Store and pass on genetic information (DNA, RNA)</dd>
+        <dt>Test</dt><dd>Diphenylamine (reacts with deoxyribose, the sugar in DNA)</dd>
+      </dl>
+    </article>
+  </section>
+
+  <section class="panel">
+    <h2>The five indicator tests</h2>
+    <p>An <strong>indicator</strong> is a chemical that changes color when a certain molecule is present. Compare every sample with a <strong>control</strong> (distilled water) to see what "no change" looks like.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Test</th><th>Detects</th><th>Heat?</th><th>Negative</th><th>Positive</th></tr></thead>
+        <tbody id="test-table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="split">
+    <div class="panel">
+      <h2>Why run two carbohydrate tests?</h2>
+      <p>Benedict's detects <strong>simple</strong> sugars. Iodine detects <strong>starch</strong>, a complex carbohydrate. Running both tells you which kind of carbohydrate a food has, and whether it has simple sugars, complex chains, or both.</p>
+      <p>Benedict's also shows <strong>how much</strong> simple sugar: the color moves green → yellow → orange → brick red as sugar increases.</p>
+    </div>
+    <div class="panel callout">
+      <h2>In a real classroom</h2>
+      <p>Diphenylamine reagent is made with concentrated acids, so your teacher usually runs the DNA test as a demonstration. You can run it yourself here because the lab is virtual.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Quick check</h2>
+    <p>Answer both questions correctly to unlock Predictions. You can scroll up to check the table.</p>
+    <div class="stack" id="bg-questions" style="display:grid;gap:24px"></div>
+  </section>
+</main>
+
+<footer id="lab-footer" class="lab-footer wrap"></footer>
+
+<script src="data.js"></script>
+<script src="lab.js"></script>
+<script>
+Lab.start('background', state => {
+  /* Test table, built from data.js so it always matches the lab */
+  document.getElementById('test-table').innerHTML = TEST_ORDER.map(id => {
+    const t = TESTS[id];
+    const pos = getResult(t.control, id, !!t.heatMin);
+    return `<tr>
+      <td><strong>${t.short}</strong></td>
+      <td>${t.detects}</td>
+      <td>${t.heatMin ? `Yes, ${t.heatMin} min` : (t.avoidHeat ? 'No (heat ruins it)' : 'No')}</td>
+      <td><span class="cell-color">${Lab.swatch(t.negative)}${t.negative}</span></td>
+      <td><span class="cell-color">${Lab.swatch(pos)}${t.positiveText}</span></td>
+    </tr>`;
+  }).join('');
+
+  /* Quick check questions */
+  const box = document.getElementById('bg-questions');
+  function checkDone() {
+    const s = Lab.load();
+    if (BACKGROUND_QUESTIONS.every(q => s.answers[q.id] && s.answers[q.id].correct)) Lab.complete('background');
+  }
+  BACKGROUND_QUESTIONS.forEach(q => {
+    const div = document.createElement('div');
+    box.appendChild(div);
+    Lab.mcq(div, q, checkDone);
+  });
+  checkDone();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lab Report · Macromolecule Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="lab-header" class="lab-header"></header>
+
+<main id="main" class="wrap">
+  <section class="no-print">
+    <p class="eyebrow">Step 7 · Lab report</p>
+    <h1>Your lab report</h1>
+    <p class="lead">Type your name, then print the report or save it as a PDF and turn it in the way your teacher asks.</p>
+    <div class="row">
+      <button class="btn primary" type="button" id="print">Print or save as PDF</button>
+      <button class="btn ghost" type="button" id="restart">Start over</button>
+    </div>
+    <p class="small-note" id="print-note" style="margin-top:8px">In the print window, choose <strong>Save as PDF</strong> as the destination to make a file. On a phone, use your browser's Share or Print option.</p>
+    <div id="confirm"></div>
+  </section>
+
+  <section class="panel" id="report"></section>
+</main>
+
+<footer id="lab-footer" class="lab-footer wrap"></footer>
+
+<script src="data.js"></script>
+<script src="lab.js"></script>
+<script>
+Lab.start('report', state => {
+  const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  const color = k => `<span class="cell-color">${Lab.swatch(k)}${k}</span>`;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  /* Predictions vs. results */
+  const predRows = [...TEST_ORDER, 'none'].map(id => {
+    const actual = id === 'none' ? 'water' : TESTS[id].control;
+    const p = state.predictions[id];
+    const label = id === 'none' ? 'Negative for every test' : TESTS[id].name;
+    return `<tr><td>${label}</td><td>${p ? SAMPLES[p].name : '—'}</td><td>${SAMPLES[actual].name}</td>
+      <td>${p === actual ? '<span class="tag tag-pos">Match</span>' : '<span class="tag tag-warn">Different</span>'}</td></tr>`;
+  }).join('');
+
+  /* Part A */
+  const aRows = TEST_ORDER.map(id => {
+    const r = state.partA[id] || {};
+    return `<tr><td>${TESTS[id].short}</td><td>${SAMPLES[TESTS[id].control].name}</td>
+      <td>${r.sampleKey ? color(r.sampleKey) : '—'}</td><td>${r.waterKey ? color(r.waterKey) : '—'}</td>
+      <td>${r.redirects || 0}</td></tr>`;
+  }).join('');
+
+  /* Part B */
+  const bBlocks = MYSTERY_ORDER.map(k => {
+    const b = state.partB[k];
+    const rows = TEST_ORDER.map(id => {
+      const run = b.runs[id];
+      if (!run) return `<tr><td>${TESTS[id].short}</td><td colspan="2">Not run</td></tr>`;
+      return `<tr><td>${TESTS[id].short}</td><td>${run.heated ? 'Yes' : 'No'}</td><td>${color(getResult(k, id, run.heated))}</td></tr>`;
+    }).join('');
+    const present = MOL_ORDER.filter(m => b.claims[m] === 'yes').map(m => MOLECULES[m].label.toLowerCase());
+    return `<div class="report-section">
+      <h3>Sample ${k}: ${SAMPLES[k].reveal}</h3>
+      <div class="table-wrap"><table><thead><tr><th>Test</th><th>Heated?</th><th>Color</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p style="margin-top:8px"><strong>Claim:</strong> contains ${present.length ? present.join(', ') : 'none of the tested molecules'}.
+      <span class="small-note">(${plural(b.checks || 1, 'check')} to get all claims supported)</span></p>
+    </div>`;
+  }).join('');
+
+  /* Analysis */
+  const qRows = ANALYSIS_QUESTIONS.map((q, i) => {
+    const a = state.answers[q.id] || {};
+    const ans = a.choice != null ? q.options[a.choice].text : '—';
+    return `<tr><td>${i + 1}. ${q.label}</td><td>${Lab.esc(ans)}</td><td>${a.attempts || 0}${a.firstTry ? ' <span class="tag tag-pos">First try</span>' : ''}</td></tr>`;
+  }).join('');
+  const firstTry = ANALYSIS_QUESTIONS.filter(q => state.answers[q.id] && state.answers[q.id].firstTry).length;
+
+  document.getElementById('report').innerHTML = `
+    <p class="eyebrow">Macromolecule Lab · lab report</p>
+    <h2 style="font-size:1.6rem">Identifying macromolecules with indicator tests</h2>
+    <div class="report-head">
+      <div class="field"><label for="student-name">Name</label><input type="text" id="student-name" autocomplete="off"></div>
+      <div class="field"><label for="class-period">Class / period</label><input type="text" id="class-period" autocomplete="off"></div>
+      <div class="field"><label>Date</label><p style="margin:10px 0 0">${today}</p></div>
+    </div>
+    <p class="small-note no-print" style="margin-top:6px">Your name is used only for printing. It is never saved.</p>
+
+    <div class="report-section" style="margin-top:22px">
+      <h2>1. Safety</h2>
+      <p>Wore chemical splash goggles, nitrile gloves, a lab apron, and closed-toe shoes. ${state.done.safety ? 'Safety check passed.' : ''}</p>
+    </div>
+
+    <div class="report-section">
+      <h2>2. Predictions vs. results</h2>
+      <div class="table-wrap"><table><thead><tr><th>Test</th><th>My prediction</th><th>Actual positive</th><th></th></tr></thead><tbody>${predRows}</tbody></table></div>
+    </div>
+
+    <div class="report-section" style="margin-top:22px">
+      <h2>3. Part A: Control tests</h2>
+      <div class="table-wrap"><table><thead><tr><th>Test</th><th>Sample</th><th>Sample color</th><th>Water color</th><th>Redirects</th></tr></thead><tbody>${aRows}</tbody></table></div>
+      <p class="small-note" style="margin-top:6px">Redirects = times the lab caught a procedure or reading mistake and sent me back to fix it.</p>
+    </div>
+
+    <div class="report-section" style="margin-top:22px">
+      <h2>4. Part B: Mystery samples</h2>
+      <div style="display:grid;gap:16px">${bBlocks}</div>
+    </div>
+
+    <div class="report-section" style="margin-top:22px">
+      <h2>5. Analysis questions</h2>
+      <p>Correct on the first try: <strong>${firstTry} of ${ANALYSIS_QUESTIONS.length}</strong></p>
+      <div class="table-wrap"><table><thead><tr><th>Question</th><th>Final answer</th><th>Tries</th></tr></thead><tbody>${qRows}</tbody></table></div>
+    </div>
+
+    <div class="report-section" style="margin-top:22px">
+      <h2>6. Claim, evidence, reasoning</h2>
+      <p class="cer-text">${Lab.esc(state.cer || '—')}</p>
+    </div>`;
+
+  /* Printing works on the published website. Embedded previews can block it. */
+  document.getElementById('print').addEventListener('click', () => {
+    if (window.self !== window.top) {
+      document.getElementById('print-note').innerHTML = '<strong>Printing is blocked in this preview window.</strong> Open the lab on its own website to print, or take a screenshot of the report.';
+    }
+    window.print();
+  });
+
+  const confirmEl = document.getElementById('confirm');
+  document.getElementById('restart').addEventListener('click', () => {
+    confirmEl.innerHTML = Lab.fbBox('bad', 'Erase all saved work on this device?',
+      'Save or print your report first. This can\'t be undone.',
+      `<div class="row"><button class="btn danger" id="erase" type="button">Erase and start over</button>
+       <button class="btn ghost" id="cancel" type="button">Cancel</button></div>`);
+  });
+  confirmEl.addEventListener('click', e => {
+    if (e.target.id === 'erase') { Lab.reset(); location.href = 'index.html'; }
+    if (e.target.id === 'cancel') confirmEl.innerHTML = '';
+  });
+});
+</script>
+</body>
+</html>

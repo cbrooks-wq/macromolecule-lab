@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Part B · Macromolecule Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="lab-header" class="lab-header"></header>
+
+<main id="main" class="wrap">
+  <section>
+    <p class="eyebrow">Step 5 · Part B</p>
+    <h1>Identify the mystery samples</h1>
+    <p class="lead">Each mystery sample is a real food. Choose which tests to run, follow the procedures you learned in Part A, and decide which macromolecules each sample contains.</p>
+    <div class="tabs" id="sample-tabs" role="tablist" aria-label="Mystery samples"></div>
+  </section>
+
+  <section class="bench" id="bench" aria-label="Lab bench"></section>
+
+  <section class="split">
+    <div class="panel">
+      <h2 id="results-title">Results</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Test</th><th>Heated?</th><th>Color observed</th></tr></thead>
+          <tbody id="results"></tbody>
+        </table>
+      </div>
+      <details style="margin-top:14px">
+        <summary>Show my Part A results for comparison</summary>
+        <div class="table-wrap"><table><tbody id="ref-a"></tbody></table></div>
+      </details>
+    </div>
+    <div class="panel">
+      <div id="claims"></div>
+      <div id="claims-fb" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<footer id="lab-footer" class="lab-footer wrap"></footer>
+
+<script src="data.js"></script>
+<script src="lab.js"></script>
+<script>
+Lab.start('partB', state => {
+  const $ = id => document.getElementById(id);
+  let cur = MYSTERY_ORDER.find(k => !state.partB[k].done) || 'A';
+  let heating = null;       // { test, elapsed, total }
+  let timer = null;
+  let note = '';
+  const shown = {};         // last drawn color per tube, for the fade-in
+  const runs = () => state.partB[cur].runs;
+  const mmss = m => `${m}:00`;
+
+  /* ---------- Drawing ---------- */
+  function renderTabs() {
+    $('sample-tabs').innerHTML = MYSTERY_ORDER.map(k => `
+      <button class="tab" role="tab" type="button" aria-selected="${k === cur}" data-sample="${k}">
+        ${state.partB[k].done ? '<span class="tick" aria-label="done">✓</span>' : `<span class="tab-num">${k}</span>`}Sample ${k}</button>`).join('');
+  }
+
+  function renderBench() {
+    const r = runs();
+    const tubes = TEST_ORDER.filter(id => r[id]);
+    const bubbles = [12, 30, 48, 66, 84].map((x, i) => `<span class="bubble" style="left:${x}%;animation-delay:${i * 0.27}s"></span>`).join('');
+    const card = id => {
+      const run = r[id];
+      const key = getResult(cur, id, run.heated);
+      const look = tubeLook(key);
+      const sk = cur + id;
+      const from = shown[sk]; shown[sk] = look.fill;
+      const inBath = heating && heating.test === id;
+      return `<div class="tube-card">
+        ${inBath ? '<p class="rack-empty" style="height:178px;display:grid;place-items:center">In the water bath</p>'
+                 : Lab.tubeSVG(look, `Sample ${cur} with ${TESTS[id].reagent}: ${key}`, { from })}
+        <div class="tube-name">${TESTS[id].short}</div>
+        <div class="tube-color">${inBath ? '&nbsp;' : `${Lab.swatch(key)}${key}`}</div>
+        <div class="tube-status">${run.heated ? 'Heated' : 'Not heated'}</div>
+        <div class="tube-actions">
+          <button class="btn small" type="button" data-heat="${id}" ${(run.heated || heating) ? 'disabled' : ''}>Heat (${TESTS[id].heatMin || 5} min)</button>
+          <button class="btn small" type="button" data-rinse="${id}" ${heating ? 'disabled' : ''}>Rinse</button>
+        </div>
+      </div>`;
+    };
+    const total = heating ? heating.total : 5;
+    $('bench').innerHTML = `
+      <section>
+        <h3 class="bench-label">Reagent shelf</h3>
+        <div class="bottles">
+          ${TEST_ORDER.map(id => `
+            <button class="bottle" type="button" data-bottle="${id}" aria-pressed="${!!r[id]}" ${heating ? 'disabled' : ''}>
+              ${Lab.bottleSVG(TESTS[id].reagentColor)}<span>${TESTS[id].reagent}</span>
+            </button>`).join('')}
+        </div>
+        <p class="dropper-note">${note || `Select a bottle to add that reagent to a fresh tube of Sample ${cur}.`}</p>
+      </section>
+      <section>
+        <h3 class="bench-label">Sample ${cur} · test tube rack</h3>
+        <div class="rack">
+          ${tubes.length ? tubes.map(card).join('') : `
+            <div class="tube-card">${Lab.tubeSVG({ fill: SAMPLES[cur].look }, `Sample ${cur}, untested`)}
+              <div class="tube-name">Sample ${cur}</div><div class="tube-status">No tests yet</div></div>`}
+        </div>
+      </section>
+      <section>
+        <h3 class="bench-label">Boiling water bath</h3>
+        <div class="bath ${heating ? 'on' : ''}">
+          <div class="bath-tank">${heating ? Lab.tubeSVG(tubeLook(getResult(cur, heating.test, false)), 'Tube in the water bath', { small: true }) : ''}<div class="bath-water"></div>${bubbles}</div>
+          <div class="bath-readout"><span>100 °C</span><span class="timer">${mmss(heating ? heating.elapsed : 0)} / ${mmss(total)}</span></div>
+        </div>
+        <p class="small-note">Use the <strong>Heat</strong> button under a tube. Lab time runs fast: 1 second = 1 minute.</p>
+      </section>`;
+    Lab.animateTubes($('bench'));
+  }
+
+  function renderResults() {
+    const r = runs();
+    $('results-title').textContent = `Sample ${cur} results`;
+    $('results').innerHTML = TEST_ORDER.map(id => {
+      const run = r[id];
+      if (!run) return `<tr><td><strong>${TESTS[id].short}</strong></td><td colspan="2"><span class="small-note">Not run yet</span></td></tr>`;
+      const key = getResult(cur, id, run.heated);
+      return `<tr><td><strong>${TESTS[id].short}</strong></td><td>${run.heated ? 'Yes' : 'No'}</td>
+        <td><span class="cell-color">${Lab.swatch(key)}${key}</span></td></tr>`;
+    }).join('');
+    $('ref-a').innerHTML = TEST_ORDER.map(id => {
+      const a = state.partA[id];
+      return `<tr><td>${TESTS[id].short}</td><td>Water: <span class="cell-color">${Lab.swatch(TESTS[id].negative)}${TESTS[id].negative}</span></td>
+        <td>${SAMPLES[TESTS[id].control].name}: <span class="cell-color">${Lab.swatch(a ? a.sampleKey : TESTS[id].negative)}${a ? a.sampleKey : '—'}</span></td></tr>`;
+    }).join('');
+  }
+
+  function renderClaims() {
+    const claims = state.partB[cur].claims;
+    const done = state.partB[cur].done;
+    $('claims').innerHTML = `
+      <h2>Your claims for Sample ${cur}</h2>
+      <p>For each macromolecule, decide whether your evidence shows it is present. To make any claim, you need a valid test result.</p>
+      ${MOL_ORDER.map(m => `
+        <div class="claim-row">
+          <strong>${MOLECULES[m].label}</strong>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="cl-${m}" value="yes" ${claims[m] === 'yes' ? 'checked' : ''}><span>Present</span></label>
+            <label class="choice"><input type="radio" name="cl-${m}" value="no" ${claims[m] === 'no' ? 'checked' : ''}><span>Not detected</span></label>
+          </div>
+        </div>`).join('')}
+      <div class="row" style="margin-top:14px"><button class="btn primary" type="button" id="check-claims">Check my claims</button></div>`;
+    $('claims-fb').innerHTML = done ? revealBox() : '';
+  }
+
+  function revealBox() {
+    const next = MYSTERY_ORDER.find(k => !state.partB[k].done);
+    return Lab.fbBox('ok', `Sample ${cur} identified`,
+      `<p>Your evidence holds up. Sample ${cur} was <strong>${SAMPLES[cur].reveal}</strong>.</p>`,
+      next ? `<button class="btn primary" type="button" data-sample="${next}">Go to Sample ${next}</button>`
+           : '<p><strong>All three samples are identified.</strong> Select <strong>Next: Analysis</strong> below.</p>');
+  }
+
+  function renderAll() { renderTabs(); renderBench(); renderResults(); renderClaims(); }
+
+  /* ---------- Actions ---------- */
+  function addTest(id) {
+    if (runs()[id]) {
+      note = `Sample ${cur} already has a ${TESTS[id].short} tube. Rinse that tube if you want to run the test again.`;
+    } else {
+      runs()[id] = { heated: false };
+      note = `Added ${TESTS[id].amount} of ${TESTS[id].reagent} to a fresh tube of Sample ${cur}.`;
+      Lab.save();
+    }
+    renderBench(); renderResults();
+  }
+
+  function heat(id) {
+    if (heating) return;
+    heating = { test: id, elapsed: 0, total: TESTS[id].heatMin || 5 };
+    note = `Heating the ${TESTS[id].short} tube.`;
+    renderBench();
+    timer = setInterval(() => {
+      heating.elapsed++;
+      if (heating.elapsed >= heating.total) {
+        clearInterval(timer); timer = null;
+        const s = cur;
+        state.partB[s].runs[heating.test].heated = true;
+        heating = null;
+        note = '';
+        Lab.save();
+        renderBench(); renderResults();
+        return;
+      }
+      const tEl = document.querySelector('.timer');
+      if (tEl) tEl.textContent = `${mmss(heating.elapsed)} / ${mmss(heating.total)}`;
+    }, 1000);
+  }
+
+  function checkClaims() {
+    const claims = state.partB[cur].claims;
+    const sample = SAMPLES[cur];
+    let allRight = true;
+    const lines = MOL_ORDER.map(m => {
+      const testId = MOLECULES[m].test;
+      const t = TESTS[testId];
+      const run = runs()[testId];
+      const claim = claims[m];
+      const label = MOLECULES[m].label;
+      const fail = msg => { allRight = false; return `<li><span class="mark no" aria-label="needs work">✗</span><span><strong>${label}:</strong> ${msg}</span></li>`; };
+      if (!claim) return fail('Choose Present or Not detected.');
+      if (!run) return fail(`No evidence yet. Run the ${t.short} test on Sample ${cur} before making a claim.`);
+      if (!runIsValid(testId, run.heated)) {
+        return fail(t.avoidHeat
+          ? `Your iodine tube was heated. Heat breaks the starch–iodine complex, so that result isn't valid. Rinse it and rerun the test without heat.`
+          : `Your ${t.short} tube wasn't heated, so its result isn't valid. A test that needs heat can show a false negative without it. Heat the tube, then check again.`);
+      }
+      const key = getResult(cur, testId, run.heated);
+      const present = sample.has.includes(m);
+      const said = claim === 'yes';
+      if (said === present) {
+        return `<li><span class="mark ok" aria-label="correct">✓</span><span><strong>${label}:</strong> Supported. ${t.short} gave ${key}${present ? `, a positive result` : `, the same as the water control`}.</span></li>`;
+      }
+      return fail(present
+        ? `Check your data. ${t.short} turned <strong>${key}</strong>. For this test, ${key} is a positive result (the water control stayed ${t.negative}).`
+        : `Check your data. ${t.short} stayed <strong>${key}</strong>, the same as the water control. That's a negative result: ${label.toLowerCase()} was not detected.`);
+    });
+    state.partB[cur].checks = (state.partB[cur].checks || 0) + 1;
+    if (allRight) {
+      state.partB[cur].done = true;
+      Lab.save();
+      if (MYSTERY_ORDER.every(k => state.partB[k].done)) Lab.complete('partB');
+      renderTabs();
+      $('claims-fb').innerHTML = `<ul class="claim-fb" style="margin-top:12px">${lines.join('')}</ul>` + revealBox();
+    } else {
+      Lab.save();
+      $('claims-fb').innerHTML = Lab.fbBox('warn', 'Some claims need more work', `<ul class="claim-fb">${lines.join('')}</ul>`);
+    }
+  }
+
+  function showSample(k) {
+    if (timer) { clearInterval(timer); timer = null; heating = null; }
+    cur = k; note = '';
+    renderAll();
+  }
+
+  /* ---------- Events ---------- */
+  document.addEventListener('click', e => {
+    const sampleBtn = e.target.closest('[data-sample]');
+    if (sampleBtn) { showSample(sampleBtn.dataset.sample); $('sample-tabs').scrollIntoView({ behavior: 'smooth' }); return; }
+    const b = e.target.closest('[data-bottle]');
+    if (b) return addTest(b.dataset.bottle);
+    const h = e.target.closest('[data-heat]');
+    if (h) return heat(h.dataset.heat);
+    const r = e.target.closest('[data-rinse]');
+    if (r) { delete runs()[r.dataset.rinse]; note = `Rinsed the ${TESTS[r.dataset.rinse].short} tube.`; Lab.save(); renderBench(); renderResults(); return; }
+    if (e.target.closest('#check-claims')) checkClaims();
+  });
+  $('claims').addEventListener('change', e => {
+    const input = e.target.closest('input[name^="cl-"]');
+    if (!input) return;
+    state.partB[cur].claims[input.name.slice(3)] = input.value;
+    Lab.save();
+  });
+
+  renderAll();
+});
+</script>
+</body>
+</html>

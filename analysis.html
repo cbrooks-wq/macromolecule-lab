@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Analysis · Macromolecule Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="lab-header" class="lab-header"></header>
+
+<main id="main" class="wrap">
+  <section>
+    <p class="eyebrow">Step 6 · Analysis</p>
+    <h1>What happened, and why?</h1>
+    <p class="lead">Answer each question. If an answer isn't right, read the feedback, look back at your data, and try again. Your number of tries goes on your report.</p>
+    <p id="status" class="small-note" aria-live="polite"></p>
+  </section>
+
+  <section id="questions" style="display:grid;gap:16px"></section>
+
+  <section class="panel">
+    <h2>Claim, evidence, reasoning</h2>
+    <p>Choose <strong>one</strong> mystery sample. In a few sentences, write:</p>
+    <ul>
+      <li><strong>Claim:</strong> which macromolecules it contains</li>
+      <li><strong>Evidence:</strong> the test results and colors from your data</li>
+      <li><strong>Reasoning:</strong> what each result means and why it counts as evidence</li>
+    </ul>
+    <div class="field">
+      <label for="cer">Your explanation</label>
+      <textarea id="cer" placeholder="Example start: Sample B contains protein. When I added Biuret reagent, it turned…"></textarea>
+    </div>
+    <p class="small-note" id="cer-count"></p>
+  </section>
+</main>
+
+<footer id="lab-footer" class="lab-footer wrap"></footer>
+
+<script src="data.js"></script>
+<script src="lab.js"></script>
+<script>
+const CER_MIN = 120;   // characters needed in the written explanation (about 2–3 sentences)
+
+Lab.start('analysis', state => {
+  const qBox = document.getElementById('questions');
+  const status = document.getElementById('status');
+  const cer = document.getElementById('cer');
+  const count = document.getElementById('cer-count');
+
+  function update() {
+    const s = Lab.load();
+    const left = ANALYSIS_QUESTIONS.filter(q => !(s.answers[q.id] && s.answers[q.id].correct)).length;
+    const len = (s.cer || '').trim().length;
+    count.textContent = len >= CER_MIN ? 'Saved. Long enough for your report.' : `Saved as you type. Write at least ${CER_MIN - len} more characters.`;
+    if (left === 0 && len >= CER_MIN) {
+      status.textContent = 'All done. Select Next: Report below.';
+      Lab.complete('analysis');
+    } else {
+      status.textContent = `${left} question${left === 1 ? '' : 's'} left${len < CER_MIN ? ', plus your written explanation' : ''}.`;
+    }
+  }
+
+  ANALYSIS_QUESTIONS.forEach((q, i) => {
+    const card = document.createElement('div');
+    card.className = 'panel';
+    card.innerHTML = `<p class="eyebrow">Question ${i + 1} of ${ANALYSIS_QUESTIONS.length}</p><div></div>`;
+    qBox.appendChild(card);
+    Lab.mcq(card.lastElementChild, q, update);
+  });
+
+  cer.value = state.cer || '';
+  cer.addEventListener('input', () => { state.cer = cer.value; Lab.save(); update(); });
+  update();
+});
+</script>
+</body>
+</html>

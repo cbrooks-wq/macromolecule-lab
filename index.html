@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Macromolecule Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A virtual biochemistry lab: run five indicator tests, then identify mystery samples.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="lab-header" class="lab-header"></header>
+
+<main id="main" class="wrap">
+  <section class="hero">
+    <p class="eyebrow">9th grade biology · virtual lab · about 45–50 minutes</p>
+    <h1>Macromolecule Lab</h1>
+    <p class="lead">Run five indicator tests on known samples. Then use your evidence to figure out what is inside three mystery samples.</p>
+    <div id="resume" class="row"></div>
+    <div id="confirm" class="confirm"></div>
+  </section>
+
+  <section class="panel">
+    <h2>How this lab works</h2>
+    <ol class="flow">
+      <li><strong>Safety check</strong><span class="mins">3 min</span></li>
+      <li><strong>Background</strong><span class="mins">6 min</span></li>
+      <li><strong>Predictions</strong><span class="mins">4 min</span></li>
+      <li><strong>Part A: Control tests</strong><span class="mins">15 min</span></li>
+      <li><strong>Part B: Mystery samples</strong><span class="mins">10 min</span></li>
+      <li><strong>Analysis questions</strong><span class="mins">8 min</span></li>
+      <li><strong>Lab report</strong><span class="mins">3 min</span></li>
+    </ol>
+    <p class="small-note">Your progress saves automatically in this browser on this device. Nothing is sent anywhere. On a shared computer, select <strong>Start over</strong> when you finish so the next student starts fresh.</p>
+  </section>
+
+  <section class="panel" id="safety">
+    <p class="eyebrow">Step 1</p>
+    <h2>Safety check</h2>
+    <p>Before you enter the lab, choose <strong>everything</strong> you should wear while working with these reagents and a boiling water bath. Then select <strong>Check my gear</strong>.</p>
+    <div class="gear" id="gear"></div>
+    <button class="btn primary" id="check-gear" type="button">Check my gear</button>
+    <div id="gear-fb" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer id="lab-footer" class="lab-footer wrap"></footer>
+
+<script src="data.js"></script>
+<script src="lab.js"></script>
+<script>
+/* Welcome page: resume / start over, and the safety check. */
+const GEAR = [
+  { id: 'goggles',    name: 'Chemical splash goggles', need: true,
+    why: 'Goggles protect your eyes. Biuret reagent contains sodium hydroxide, and diphenylamine reagent contains strong acid. A splash in the eye can cause serious injury.' },
+  { id: 'sunglasses', name: 'Sunglasses', need: false,
+    why: 'Sunglasses leave gaps at the sides and bottom, so splashes can still reach your eyes. Choose splash goggles instead.' },
+  { id: 'gloves',     name: 'Nitrile gloves', need: true,
+    why: 'Gloves protect your skin. Iodine stains skin, and several reagents irritate it.' },
+  { id: 'sandals',    name: 'Open-toed sandals', need: false,
+    why: 'Bare toes are exposed to boiling water and broken glass. Wear closed-toe shoes instead.' },
+  { id: 'apron',      name: 'Lab apron', need: true,
+    why: 'An apron keeps stains like Sudan III and iodine, and hot water, off your clothes and skin.' },
+  { id: 'scarf',      name: 'Loose scarf', need: false,
+    why: 'Loose clothing can dangle into reagents or touch the hot water bath. Take it off before lab work.' },
+  { id: 'shoes',      name: 'Closed-toe shoes', need: true,
+    why: 'Closed shoes protect your feet from spills and dropped glassware.' }
+];
+
+Lab.start('safety', state => {
+  const picked = new Set(state.done.safety ? GEAR.filter(g => g.need).map(g => g.id) : []);
+  const gearEl = document.getElementById('gear');
+  const fbEl = document.getElementById('gear-fb');
+
+  /* Resume or start */
+  const resume = document.getElementById('resume');
+  const confirmEl = document.getElementById('confirm');
+  if (Lab.hasProgress()) {
+    const f = Lab.firstIncomplete();
+    resume.innerHTML = `<a class="btn primary" href="${f.file}">Resume: ${f.label}</a>
+      <button class="btn ghost" id="restart" type="button">Start over</button>`;
+  } else {
+    resume.innerHTML = `<a class="btn primary" href="#safety">Start with the safety check</a>`;
+  }
+  resume.addEventListener('click', e => {
+    if (e.target.id !== 'restart') return;
+    confirmEl.innerHTML = Lab.fbBox('bad', 'Erase all saved work on this device?',
+      'Your predictions, data, and answers will be deleted. This can\'t be undone.',
+      `<div class="row"><button class="btn danger" id="erase" type="button">Erase and start over</button>
+       <button class="btn ghost" id="cancel" type="button">Cancel</button></div>`);
+  });
+  confirmEl.addEventListener('click', e => {
+    if (e.target.id === 'erase') { Lab.reset(); location.href = 'index.html'; }
+    if (e.target.id === 'cancel') confirmEl.innerHTML = '';
+  });
+
+  /* Safety gear picker */
+  function drawGear() {
+    gearEl.innerHTML = GEAR.map(g => `
+      <button class="gear-item" type="button" data-id="${g.id}" aria-pressed="${picked.has(g.id)}">
+        <span class="box" aria-hidden="true">${picked.has(g.id) ? '✓' : ''}</span>${g.name}
+      </button>`).join('');
+  }
+  drawGear();
+  if (state.done.safety) fbEl.innerHTML = Lab.fbBox('ok', 'Safety check complete', 'You are dressed for the lab. Select <strong>Next: Background</strong> below.');
+
+  gearEl.addEventListener('click', e => {
+    const b = e.target.closest('.gear-item');
+    if (!b) return;
+    const id = b.dataset.id;
+    picked.has(id) ? picked.delete(id) : picked.add(id);
+    drawGear();
+    gearEl.querySelector(`[data-id="${id}"]`).focus();
+  });
+
+  document.getElementById('check-gear').addEventListener('click', () => {
+    const wrong = GEAR.filter(g => !g.need && picked.has(g.id));
+    const missing = GEAR.filter(g => g.need && !picked.has(g.id));
+    if (!wrong.length && !missing.length) {
+      fbEl.innerHTML = Lab.fbBox('ok', 'Safety check complete', 'You are dressed for the lab. Select <strong>Next: Background</strong> below.');
+      Lab.complete('safety');
+      return;
+    }
+    const items = [
+      ...wrong.map(g => `<li><strong>Remove: ${g.name}.</strong> ${g.why}</li>`),
+      ...missing.map(g => `<li><strong>Still missing something.</strong> ${g.why}</li>`)
+    ];
+    fbEl.innerHTML = Lab.fbBox('warn', 'Not ready for the lab yet', `<ul>${items.join('')}</ul>`);
+  });
+});
+</script>
+</body>
+</html>
